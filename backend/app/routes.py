@@ -453,3 +453,35 @@ def note_reviewed(sid: int, user=Depends(current_user)):
     if not dup:  # one review per document per day
         repo.log_activity(user["id"], "note_reviewed", row["notebook_id"], {"source_id": sid})
     return {"ok": True, "new_achievements": progress.evaluate(user["id"])}
+
+
+# ---------- data export ----------
+@router.get("/export")
+def export_data(user=Depends(current_user)):
+    """Download the user's complete data as JSON: notebooks, sources, messages, quizzes, revision notes, activity, sessions, achievements."""
+    uid = user["id"]
+    notebooks = repo.list_notebooks(uid)
+    out = {"user": user, "exported_at": db.now(), "notebooks": []}
+    for nb in notebooks:
+        nid = nb["id"]
+        nb_out = {k: nb[k] for k in ("id", "title", "color", "created_at", "updated_at")}
+        nb_out["sources"] = []
+        for s in repo.list_sources(uid, nid):
+            sid = s["id"]
+            src = {k: s[k] for k in ("id", "filename", "ext", "size_bytes", "status", "error", "page_count", "chunk_count", "char_count", "created_at", "processed_at", "needs_reindex")}
+            chunks = db.all_("SELECT idx, page, text FROM chunks WHERE source_id=? ORDER BY idx", (sid,))
+            src["chunks"] = [{"idx": r["idx"], "page": r["page"], "text": r["text"]} for r in chunks]
+            nb_out["sources"].append(src)
+        nb_out["messages"] = repo.list_messages(uid, nid)
+        nb_out["quiz"] = quiz.current_quiz(uid, nid)
+        nb_out["notes"] = notes.list_for_notebook(uid, nid)
+        out["notebooks"].append(nb_out)
+    out["achievements"] = progress.overview(uid)["achievements"]
+    out["study_sessions"] = db.all_("SELECT * FROM study_sessions WHERE user_id=? ORDER BY id", (uid,))
+    out["activity"] = db.all_("SELECT * FROM activity WHERE user_id=? ORDER BY id", (uid,))
+    payload = json.dumps(out, ensure_ascii=False, indent=2).encode("utf-8")
+    return StreamingResponse(
+        iter([payload]),
+        media_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="studygen-export-{uid}.json"'},
+    )

@@ -54,6 +54,15 @@ def source_public(r):
     }
 
 
+def list_sources(user_id, nid):
+    get_notebook(user_id, nid)
+    rows = db.all_(
+        "SELECT * FROM sources WHERE notebook_id=? AND user_id=? ORDER BY id",
+        (nid, user_id),
+    )
+    return [source_public(r) for r in rows]
+
+
 def _model_mismatch(tag):
     e = embeddings.embedder  # only flag when the local model is loaded and the file was indexed differently
     return e.available() and tag != e.tag()

@@ -18,6 +18,7 @@ export default function Profile({ user, onUser, onSignOut }) {
   const [level, setLevel] = useState(user.level);
   const [robotMode, setRobotMode] = useState(user.robot_mode);
   const [busy, setBusy] = useState(false);
+const [exporting, setExporting] = useState(false);
   const dirty = name.trim() !== user.name || level !== user.level || robotMode !== user.robot_mode;
 
   useEffect(() => { if (data.data) bot.achievements(data.data.newly_unlocked); /* eslint-disable-next-line */ }, [data.data]);
@@ -31,6 +32,23 @@ export default function Profile({ user, onUser, onSignOut }) {
       onUser(r.user);
       toast("Profile saved.");
     } catch (err) { toast(err.message, "error"); } finally { setBusy(false); }
+  };
+
+  const exportData = async () => {
+    setExporting(true);
+    try {
+      const r = await api("/export", { timeout: 120000 });
+      const blob = new Blob([JSON.stringify(r, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `studygen-export-${user.email}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast("Your data has been downloaded as a JSON file.");
+    } catch (e) { toast(e.message, "error"); } finally { setExporting(false); }
   };
 
   const s = data.data ? data.data.stats : null;
@@ -159,7 +177,8 @@ export default function Profile({ user, onUser, onSignOut }) {
               <p className="muted small">Member since {new Date(user.created_at).toLocaleDateString()}</p>
             </fieldset>
           </div>
-          <div className="row">
+          <div className="row end">
+            <button className="btn ghost" onClick={exportData}>Export your data (JSON)</button>
             <button className="btn primary" disabled={!dirty || busy}>{busy ? "Saving…" : "Save changes"}</button>
             <button type="button" className="btn ghost" onClick={onSignOut}>Sign out</button>
           </div>
