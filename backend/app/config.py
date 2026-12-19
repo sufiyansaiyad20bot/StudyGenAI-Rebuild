@@ -37,7 +37,7 @@ class Settings:
         self.CHUNK_OVERLAP = _num("CHUNK_OVERLAP", 150)
         self.TOP_K = _num("TOP_K", 6)
         self.CANDIDATES = _num("RETRIEVAL_CANDIDATES", 20)
-        self.MIN_DENSE = _num("RETRIEVAL_MIN_DENSE", 0.40, float)
+        self.MIN_DENSE = _num("RETRIEVAL_MIN_DENSE", 0.55, float)
         # --- Limits ---
         self.MAX_FILE_MB = _num("MAX_FILE_MB", 20, float)
         self.MAX_NOTEBOOK_MB = _num("MAX_NOTEBOOK_MB", 30, float)

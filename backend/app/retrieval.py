@@ -43,7 +43,7 @@ def retrieve(source_ids, query, k=None):
         fused[cid] = fused.get(cid, 0.0) + 1.0 / (RRF_K + rank + 1)
     bm_raw = {cid: raw for cid, _, raw in kw}
 
-    # relevance gate: a passage must share keywords with the question OR be clearly similar in meaning
+    # relevance gate: a passage must share keywords with the question OR be clearly similar in meaning.
     keep = [cid for cid in fused if bm_raw.get(cid, 0) > 0 or dense_raw.get(cid, 0) >= settings.MIN_DENSE]
     keep.sort(key=lambda c: -fused[c])
     keep = keep[:k]

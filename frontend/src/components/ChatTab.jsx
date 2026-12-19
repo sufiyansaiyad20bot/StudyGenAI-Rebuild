@@ -13,17 +13,20 @@ const newKey = () => `req-${Date.now()}-${++counter}`;
 
 function Evidence({ items, enough, provisional }) {
   if (!items || !items.length) return null;
+  // When the model says there is not enough evidence, do not present retrieved
+  // passages as supporting the answer — they are only "closest matches," not relevant.
+  const showPassages = enough !== false;
   return (
     <section className="evidence" aria-label="Document evidence">
       <h4>Document evidence {provisional && <span className="chip">retrieved locally</span>}</h4>
-      {enough === false && <p className="warn-line">The selected sources don't contain enough evidence to fully answer this. These are the closest passages found and may not answer the question.</p>}
-      {items.map((e, i) => (
+      {enough === false && <p className="warn-line">The selected sources don't contain enough evidence to answer this from your documents. Try rephrasing or selecting more sources.</p>}
+      {showPassages && items.map((e, i) => (
         <figure key={e.ref || i} className="quote-card">
           <figcaption>{e.ref ? `[${e.ref}] ` : ""}{e.filename}{e.page ? ` · page ${e.page}` : ""}</figcaption>
           <blockquote>{e.text}</blockquote>
         </figure>
       ))}
-      {!provisional && <p className="muted small">Passages above are copied directly from your files.</p>}
+      {showPassages && !provisional && <p className="muted small">Passages above are copied directly from your files.</p>}
     </section>
   );
 }
