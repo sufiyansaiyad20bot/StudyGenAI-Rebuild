@@ -140,6 +140,7 @@ export default function Dashboard({ user }) {
               onDelete={(n) => setModal({ type: "delete", nb: n })} />
           ))}
         </div>
+        <div className="notice warn"><strong>Data persistence:</strong> on the free hosted version, uploads and study records reset when the service sleeps or redeploys. For data that persists across logins, run the app locally with <code>run-all.bat</code> (data stays in <code>backend/data/</code>) or upgrade to Render with a persistent disk.</div>
       </main>
       {modal && modal.type !== "delete" && (
         <Modal title={modal.type === "create" ? "New notebook" : "Rename notebook"} onClose={() => setModal(null)}>
