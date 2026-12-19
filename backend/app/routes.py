@@ -487,8 +487,9 @@ def export_note(sid: int, user=Depends(current_user)):
 def export_data(user=Depends(current_user)):
     """Download the user's complete data as JSON: notebooks, sources, messages, quizzes, revision notes, activity, sessions, achievements."""
     uid = user["id"]
+    user_out = {k: user[k] for k in user.keys()}
     notebooks = repo.list_notebooks(uid)
-    out = {"user": user, "exported_at": db.now(), "notebooks": []}
+    out = {"user": user_out, "exported_at": db.now(), "notebooks": []}
     for nb in notebooks:
         nid = nb["id"]
         nb_out = {k: nb[k] for k in ("id", "title", "color", "created_at", "updated_at")}
@@ -504,8 +505,8 @@ def export_data(user=Depends(current_user)):
         nb_out["notes"] = notes.list_for_notebook(uid, nid)
         out["notebooks"].append(nb_out)
     out["achievements"] = progress.overview(uid)["achievements"]
-    out["study_sessions"] = db.all_("SELECT * FROM study_sessions WHERE user_id=? ORDER BY id", (uid,))
-    out["activity"] = db.all_("SELECT * FROM activity WHERE user_id=? ORDER BY id", (uid,))
+    out["study_sessions"] = [dict(r) for r in db.all_("SELECT * FROM study_sessions WHERE user_id=? ORDER BY id", (uid,))]
+    out["activity"] = [dict(r) for r in db.all_("SELECT * FROM activity WHERE user_id=? ORDER BY id", (uid,))]
     payload = json.dumps(out, ensure_ascii=False, indent=2).encode("utf-8")
     return StreamingResponse(
         iter([payload]),
