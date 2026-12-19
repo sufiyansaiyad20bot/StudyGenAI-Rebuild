@@ -13,9 +13,9 @@ const newKey = () => `req-${Date.now()}-${++counter}`;
 
 function Evidence({ items, enough, provisional }) {
   if (!items || !items.length) return null;
-  // When the model says there is not enough evidence, do not present retrieved
-  // passages as supporting the answer — they are only "closest matches," not relevant.
-  const showPassages = enough !== false;
+  // Only show retrieved passages as evidence when the AI confirms they support the answer.
+  // If enough_evidence is false (or unset), they are just "closest matches" — not relevant.
+  const showPassages = enough === true;
   return (
     <section className="evidence" aria-label="Document evidence">
       <h4>Document evidence {provisional && <span className="chip">retrieved locally</span>}</h4>

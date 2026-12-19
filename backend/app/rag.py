@@ -81,7 +81,11 @@ def stream_answer(level, source_ids, question, history):
             continue
         if 1 <= n <= len(passages) and n not in used:
             used.append(n)
-    if not used:
+    # When the AI says there is not enough evidence, do not return retrieved
+    # passages as supporting the answer — they are only "closest matches," not relevant.
+    if enough is False:
+        used = []
+    if not used and enough is not False:
         used = list(range(1, min(3, len(passages)) + 1))
     follow = [str(f).strip() for f in (meta.get("follow_ups") or []) if str(f).strip()][:3]
     evidence = [_public(passages[n - 1], f"E{n}", enough) for n in used]
