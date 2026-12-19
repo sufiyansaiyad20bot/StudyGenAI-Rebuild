@@ -4,6 +4,7 @@ import { go } from "../nav.js";
 import { BarChart, HBars, LineChart } from "../charts.jsx";
 import { Robot, useCompanion } from "../companion.jsx";
 import { ErrorBox, Spinner, useAsync, useToast } from "../ui.jsx";
+import { useTheme } from "../theme.jsx";
 
 const weekday = (d) => new Date(d + "T00:00:00").toLocaleDateString(undefined, { weekday: "short" });
 const shortDate = (d) => new Date(d + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" });
@@ -12,6 +13,7 @@ const minutes = (s) => Math.round(s / 60);
 export default function Profile({ user, onUser, onSignOut }) {
   const toast = useToast();
   const bot = useCompanion();
+  const { theme, toggle } = useTheme();
   const tz = -new Date().getTimezoneOffset();
   const data = useAsync(() => api(`/profile/overview?tz_offset_minutes=${tz}`), []);
   const [name, setName] = useState(user.name);
@@ -178,6 +180,9 @@ const [exporting, setExporting] = useState(false);
             </fieldset>
           </div>
           <div className="row end">
+            <label style={{ display: "flex", alignItems: "center", gap: ".5rem" }}>
+              <input type="checkbox" checked={theme === "dark"} onChange={toggle} /> Dark mode
+            </label>
             <button className="btn ghost" onClick={exportData}>Export your data (JSON)</button>
             <button className="btn primary" disabled={!dirty || busy}>{busy ? "Saving…" : "Save changes"}</button>
             <button type="button" className="btn ghost" onClick={onSignOut}>Sign out</button>

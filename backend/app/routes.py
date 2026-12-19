@@ -413,6 +413,12 @@ def make_quiz(nid: int, body: QuizIn, user=Depends(current_user)):
     return {"quiz": q}
 
 
+@router.get("/notebooks/{nid}/quizzes")
+def list_quizzes_endpoint(nid: int, user=Depends(current_user)):
+    repo.get_notebook(user["id"], nid)
+    return {"quizzes": quiz.list_quizzes(user["id"], nid)}
+
+
 @router.post("/quizzes/{qid}/submit")
 def submit_quiz(qid: int, body: SubmitIn, user=Depends(current_user)):
     prev = db.one("SELECT answers, submitted_at FROM quizzes WHERE id=? AND user_id=?", (qid, user["id"]))
@@ -453,6 +459,27 @@ def note_reviewed(sid: int, user=Depends(current_user)):
     if not dup:  # one review per document per day
         repo.log_activity(user["id"], "note_reviewed", row["notebook_id"], {"source_id": sid})
     return {"ok": True, "new_achievements": progress.evaluate(user["id"])}
+
+
+@router.get("/sources/{sid}/note/export")
+def export_note(sid: int, user=Depends(current_user)):
+    """Download a single revision note as markdown text."""
+    row = repo.get_source(user["id"], sid)
+    note_row = db.one("SELECT status, content, updated_at FROM revision_notes WHERE source_id=?", (sid,))
+    if not note_row or note_row["status"] != "ready":
+        raise AppError(400, "Generate the note first.", "no_note")
+    note = db.jload(note_row["content"], {})
+    lines = [f"# {note.get('title', row['filename'])}", f"From: {row['filename']}", f"Generated: {note_row['updated_at']}", ""]
+    s = note.get("summary", "")
+    if s: lines += ["## Summary", "", s, ""]
+    defs = note.get("definitions", [])
+    if defs: lines += ["## Definitions", ""] + [f"- **{d['term']}:** {d['meaning']}" for d in defs] + [""]
+    concepts = note.get("key_concepts", [])
+    if concepts: lines += ["## Key Concepts", ""] + [f"- {c}" for c in concepts] + [""]
+    facts = note.get("important_facts", [])
+    if facts: lines += ["## Important Facts", ""] + [f"- {f}" for f in facts] + [""]
+    md = lines.join("\n")
+    return {"content": md, "filename": f"notes-{sid}.md"}
 
 
 # ---------- data export ----------

@@ -23,12 +23,13 @@ function Sticky({ item, i, onGenerate, onReviewed, busy, fresh, reviewed }) {
       )}
       {!n && !generating && item.source_status === "ready" && <p className="muted">No notes yet for this document.</p>}
       {item.source_status !== "ready" && <p className="muted">This source isn't ready, so notes can't be made yet.</p>}
-      {item.source_status === "ready" && !generating && (
+          {item.source_status === "ready" && !generating && (
         <div className="row">
           <button className="btn small" disabled={busy} onClick={() => onGenerate(item.source_id)}>{n ? "Regenerate notes" : "Create notes"}</button>
           {n && (reviewed
             ? <span className="reviewed">✓ Reviewed today</span>
             : <button className="btn small ghost" onClick={() => onReviewed(item.source_id)}>Mark as reviewed</button>)}
+          {n && <button className="btn small ghost" onClick={() => downloadNote(item.source_id, n.title || item.filename)}>Download</button>}
         </div>
       )}
     </article>
@@ -80,6 +81,22 @@ export default function RevisionTab({ bot, nid, sources }) {
       setReviewed((x) => ({ ...x, [sid]: true }));
       bot.nod();
       bot.achievements(r.new_achievements);
+    } catch (e) { toast(e.message, "error"); }
+  };
+
+  const downloadNote = async (sid, title) => {
+    try {
+      const r = await api(`/sources/${sid}/note/export`, { timeout: 30000 });
+      const blob = new Blob([r.content], { type: "text/markdown" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = r.filename || `notes-${title.replace(/\s+/g, "_")}.md`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast("Notes downloaded.");
     } catch (e) { toast(e.message, "error"); }
   };
 

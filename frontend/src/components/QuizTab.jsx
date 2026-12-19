@@ -39,7 +39,8 @@ function Results({ result, onRetake, onNew, busy }) {
 
 export default function QuizTab({ bot, nid, sources, ready, selectedIds, setSel }) {
   const toast = useToast();
-  const [quiz, setQuiz] = useState(undefined); // undefined = loading, null = none
+  const [quizzes, setQuizzes] = useState(null); // null = loading
+  const [activeQuiz, setActiveQuiz] = useState(null); // currently viewed quiz
   const [error, setError] = useState("");
   const [generating, setGenerating] = useState(false);
   const [answers, setAnswers] = useState({});
@@ -50,12 +51,17 @@ export default function QuizTab({ bot, nid, sources, ready, selectedIds, setSel 
   const load = useCallback(async () => {
     setError("");
     try {
-      const q = (await api(`/notebooks/${nid}/quiz`)).quiz;
-      setQuiz(q);
+      const [history, current] = await Promise.all([
+        api(`/notebooks/${nid}/quizzes`),
+        api(`/notebooks/${nid}/quiz`),
+      ]);
+      setQuizzes(history.quizzes || []);
+      const q = current.quiz;
+      setActiveQuiz(q);
       setResult(q && q.submitted ? q.result : null);
       setAnswers({});
       setIdx(0);
-    } catch (e) { setError(e.message); setQuiz(null); }
+    } catch (e) { setError(e.message); setQuizzes([]); setActiveQuiz(null); }
   }, [nid]);
   useEffect(() => { load(); }, [load]);
 
@@ -67,21 +73,31 @@ export default function QuizTab({ bot, nid, sources, ready, selectedIds, setSel 
     bot.setThinking(true);
     try {
       const r = await api(`/notebooks/${nid}/quiz`, { method: "POST", body: { source_ids: selectedIds }, timeout: 240000 });
-      setQuiz(r.quiz); setResult(null); setAnswers({}); setIdx(0);
+      setActiveQuiz(r.quiz); setResult(null); setAnswers({}); setIdx(0);
+      await load();
       bot.celebrate("Your quiz is ready!");
     } catch (e) {
       setError(e.message);
     } finally { setGenerating(false); bot.setThinking(false); }
   };
 
+  const viewQuiz = (q) => {
+    setActiveQuiz(q);
+    setResult(q.submitted ? q.result : null);
+    setAnswers({});
+    setIdx(0);
+  };
+
   const submit = async () => {
     if (submitting) return;
+    if (!activeQuiz) return;
     setSubmitting(true);
     try {
-      const r = await api(`/quizzes/${quiz.id}/submit`, { method: "POST", body: { answers } });
+      const r = await api(`/quizzes/${activeQuiz.id}/submit`, { method: "POST", body: { answers } });
       setResult(r.result);
       if (r.result.percent >= 70) bot.celebrate(r.result.percent === 100 ? "Perfect score!" : "Nice work!"); else bot.nod();
       bot.achievements(r.new_achievements);
+      await load();
     } catch (e) { toast(e.message, "error"); }
     finally { setSubmitting(false); }
   };
@@ -101,7 +117,7 @@ export default function QuizTab({ bot, nid, sources, ready, selectedIds, setSel 
         </ul>
       )}
       <button className="btn primary" onClick={generate} disabled={generating || selectedIds.length === 0}>
-        {generating ? "Writing your questions…" : quiz ? "Generate a new 15-question quiz" : "Generate 15-question quiz"}
+        {generating ? "Writing your questions…" : activeQuiz ? "Generate a new quiz" : "Generate 15-question quiz"}
       </button>
       {generating && (
         <div className="gen-card" role="status">
@@ -112,52 +128,65 @@ export default function QuizTab({ bot, nid, sources, ready, selectedIds, setSel 
     </div>
   );
 
-  if (quiz === undefined) return <Spinner label="Loading quiz…" />;
-  if (result) {
-    return (
-      <div className="quiz-tab">
-        {error && <ErrorBox message={error} />}
-        <Results result={result} busy={generating}
-          onRetake={() => { setResult(null); setAnswers({}); setIdx(0); }}
-          onNew={() => generate()} />
-        {generating && <Spinner label="Writing a new quiz…" />}
-      </div>
-    );
-  }
-  if (!quiz) {
-    return <div className="quiz-tab">{error && <ErrorBox message={error} onRetry={generate} />}{picker}</div>;
-  }
-  const q = quiz.questions[idx];
+  if (quizzes === null) return <Spinner label="Loading quizzes…" />;
+  if (error) return <ErrorBox message={error} onRetry={load} />;
+  if (!activeQuiz) return <div className="quiz-tab">{error && <ErrorBox message={error} onRetry={generate} />}{picker}</div>;
+
+  const q = activeQuiz.questions[idx];
   const answered = Object.keys(answers).length;
+
   return (
     <div className="quiz-tab">
       {error && <ErrorBox message={error} />}
-      <div className="quiz-progress" aria-label={`Question ${idx + 1} of ${quiz.questions.length}`}>
-        {quiz.questions.map((x, i) => (
-          <button key={x.i} className={`dot ${i === idx ? "cur" : ""} ${answers[i] !== undefined ? "done" : ""}`} onClick={() => setIdx(i)} aria-label={`Go to question ${i + 1}`}>{i + 1}</button>
-        ))}
-      </div>
-      <div className="question card-paper">
-        <p className="muted small">Question {idx + 1} of {quiz.questions.length} · {q.difficulty}</p>
-        <h2 className="qtext">{q.q}</h2>
-        <div className="options" role="radiogroup" aria-label="Answer options">
-          {q.options.map((o, i) => (
-            <button key={i} role="radio" aria-checked={answers[idx] === i} className={`option ${answers[idx] === i ? "sel" : ""}`}
-              onClick={() => setAnswers({ ...answers, [idx]: i })}>
-              <b>{LETTERS[i]}</b><span>{o}</span>
-            </button>
-          ))}
-        </div>
-        <div className="row between">
-          <button className="btn ghost" disabled={idx === 0} onClick={() => setIdx(idx - 1)}>← Previous</button>
-          <span className="muted small">{answered} of {quiz.questions.length} answered</span>
-          {idx < quiz.questions.length - 1
-            ? <button className="btn" onClick={() => setIdx(idx + 1)}>Next →</button>
-            : <button className="btn primary" disabled={answered < quiz.questions.length || submitting} onClick={submit}>{submitting ? "Scoring…" : "Submit quiz"}</button>}
-        </div>
-        {idx === quiz.questions.length - 1 && answered < quiz.questions.length && <p className="muted small">Answer every question to submit.</p>}
-      </div>
-      <details className="regen"><summary>Make a different quiz</summary>{picker}</details>
+      {activeQuiz.submitted && result ? (
+        <Results result={result} busy={generating}
+          onRetake={() => { setResult(null); setAnswers({}); setIdx(0); }}
+          onNew={() => generate()} />
+      ) : (
+        <>
+          <div className="quiz-progress" aria-label={`Question ${idx + 1} of ${activeQuiz.questions.length}`}>
+            {activeQuiz.questions.map((x, i) => (
+              <button key={x.i} className={`dot ${i === idx ? "cur" : ""} ${answers[i] !== undefined ? "done" : ""}`} onClick={() => setIdx(i)} aria-label={`Go to question ${i + 1}`}>{i + 1}</button>
+            ))}
+          </div>
+          <div className="question card-paper">
+            <p className="muted small">Question {idx + 1} of {activeQuiz.questions.length} · {q.difficulty}</p>
+            <h2 className="qtext">{q.q}</h2>
+            <div className="options" role="radiogroup" aria-label="Answer options">
+              {q.options.map((o, i) => (
+                <button key={i} role="radio" aria-checked={answers[idx] === i} className={`option ${answers[idx] === i ? "sel" : ""}`}
+                  onClick={() => setAnswers({ ...answers, [idx]: i })}>
+                  <b>{LETTERS[i]}</b><span>{o}</span>
+                </button>
+              ))}
+            </div>
+            <div className="row between">
+              <button className="btn ghost" disabled={idx === 0} onClick={() => setIdx(idx - 1)}>← Previous</button>
+              <span className="muted small">{answered} of {activeQuiz.questions.length} answered</span>
+              {idx < activeQuiz.questions.length - 1
+                ? <button className="btn" onClick={() => setIdx(idx + 1)}>Next →</button>
+                : <button className="btn primary" disabled={answered < activeQuiz.questions.length || submitting} onClick={submit}>{submitting ? "Scoring…" : "Submit quiz"}</button>}
+            </div>
+            {idx === activeQuiz.questions.length - 1 && answered < activeQuiz.questions.length && <p className="muted small">Answer every question to submit.</p>}
+          </div>
+          <details className="regen"><summary>Make a different quiz</summary>{picker}</details>
+        </>
+      )}
+      {quizzes.length > 1 && (
+        <section className="card-paper" style={{ marginTop: "1.5rem" }}>
+          <h2 className="h3">Quiz history</h2>
+          <ul className="history-list">
+            {quizzes.map((qz) => (
+              <li key={qz.id} className={`history-item ${qz.id === activeQuiz.id ? "active" : ""}`}>
+                <button onClick={() => viewQuiz(qz)} style={{ width: "100%", textAlign: "left", background: "none", border: 0, cursor: "pointer" }}>
+                  <span className="muted small">{new Date(qz.created_at).toLocaleString()}</span>
+                  {qz.submitted && qz.result ? ` · Score: ${qz.result.score}/${qz.result.total} (${qz.result.percent}%)` : " · Not attempted"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

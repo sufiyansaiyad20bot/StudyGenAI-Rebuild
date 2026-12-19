@@ -195,13 +195,20 @@ def _result(qs, answers):
 def create_quiz(user_id, nid, source_ids):
     questions = generate_questions(source_ids)
     assert len(questions) == TOTAL
-    with db.conn() as c:  # one quiz per notebook: replace the previous one (no quiz history)
-        c.execute("DELETE FROM quizzes WHERE notebook_id=?", (nid,))
-        qid = c.execute(
-            "INSERT INTO quizzes(notebook_id,user_id,source_ids,questions,created_at) VALUES(?,?,?,?,?)",
-            (nid, user_id, db.jdump(source_ids), db.jdump(questions), db.now()),
-        ).lastrowid
+    qid = db.run(
+        "INSERT INTO quizzes(notebook_id,user_id,source_ids,questions,created_at) VALUES(?,?,?,?,?)",
+        (nid, user_id, db.jdump(source_ids), db.jdump(questions), db.now()),
+    )
     return _public(db.one("SELECT * FROM quizzes WHERE id=?", (qid,)))
+
+
+def list_quizzes(user_id, nid):
+    repo.get_notebook(user_id, nid)
+    rows = db.all_(
+        "SELECT * FROM quizzes WHERE notebook_id=? AND user_id=? ORDER BY id DESC",
+        (nid, user_id),
+    )
+    return [_public(row) for row in rows]
 
 
 def current_quiz(user_id, nid):

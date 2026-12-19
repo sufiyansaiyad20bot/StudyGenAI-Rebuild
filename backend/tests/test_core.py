@@ -336,10 +336,12 @@ class TestQuiz(TempEnv, unittest.TestCase):
         _, res = quiz.submit(self.uid, q["id"], answers)
         self.assertEqual((res["score"], res["total"]), (14, 15))
         self.assertTrue(res["review"][0]["explanation"])
-        q2 = quiz.create_quiz(self.uid, self.nb, [self.sid])  # replaces: no history
-        self.assertEqual(db.one("SELECT COUNT(*) n FROM quizzes")["n"], 1)
+        q2 = quiz.create_quiz(self.uid, self.nb, [self.sid])  # new quiz added to history
+        self.assertEqual(db.one("SELECT COUNT(*) n FROM quizzes")["n"], 2)
         self.assertNotEqual(q["id"], q2["id"])
-        self.assertFalse(quiz.current_quiz(self.uid, self.nb)["submitted"])
+        current = quiz.current_quiz(self.uid, self.nb)
+        self.assertEqual(current["id"], q2["id"])
+        self.assertFalse(current["submitted"])
 
 
 class TestNotes(TempEnv, unittest.TestCase):

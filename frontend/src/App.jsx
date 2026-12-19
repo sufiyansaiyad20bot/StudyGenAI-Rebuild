@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { api, hasToken, setOnExpired, setToken, ApiError } from "./api.js";
 import { ToastProvider, Spinner } from "./ui.jsx";
 import { CompanionProvider } from "./companion.jsx";
+import { ThemeProvider } from "./theme.jsx";
 import Auth from "./components/Auth.jsx";
 import Dashboard from "./components/Dashboard.jsx";
 import Notebook from "./components/Notebook.jsx";
@@ -78,7 +79,9 @@ export default function App() {
 
   return (
     <ToastProvider>
-      <CompanionProvider mode={user ? user.robot_mode : "off"}>{body}</CompanionProvider>
+      <ThemeProvider>
+        <CompanionProvider mode={user ? user.robot_mode : "off"}>{body}</CompanionProvider>
+      </ThemeProvider>
     </ToastProvider>
   );
 }
