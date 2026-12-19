@@ -151,9 +151,23 @@ export default function SourcesTab({ nid, sources, ready, selectedIds, setSel, r
   const [uploading, setUploading] = useState(false);
   const [drag, setDrag] = useState(false);
   const [viewing, setViewing] = useState(null);
+  const [polling, setPolling] = useState(false);
   const used = srcData ? srcData.used_bytes : 0;
   const limit = srcData ? srcData.limit_bytes : 1;
   const pct = Math.min(100, (used / limit) * 100);
+  const anyProcessing = sources.some((s) => s.status === "processing");
+
+  useEffect(() => {
+    // Pre-warm the embedding model on mount so the first upload is instant.
+    api("/warmup", { method: "POST" }).catch(() => {});
+    // Auto-refresh while any source is still processing.
+    if (anyProcessing && !polling) {
+      setPolling(true);
+      const t = setInterval(() => { reloadSources(); }, 3000);
+      return () => { clearInterval(t); setPolling(false); };
+    }
+    setPolling(false);
+  }, [anyProcessing, polling, reloadSources]);
 
   const upload = async (fileList) => {
     const files = Array.from(fileList || []);
@@ -195,6 +209,9 @@ export default function SourcesTab({ nid, sources, ready, selectedIds, setSel, r
         <div className="bar"><span style={{ width: `${pct}%` }} className={pct > 90 ? "hot" : ""} /></div>
         <span className="muted small">{fmtBytes(used)} of {fmtBytes(limit)} used</span>
       </div>
+      {anyProcessing && (
+        <div className="notice"><span className="spinner tiny" /> <strong>Processing your files…</strong> text extraction and indexing are running in the background. You can keep using the app — sources turn <span className="chip">Ready</span> when done.</div>
+      )}
       {sources.length === 0 ? (
         <div className="empty-lite"><p className="display">No sources yet</p><p className="muted">Upload a file to start asking questions about it.</p></div>
       ) : (

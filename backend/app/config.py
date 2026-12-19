@@ -32,6 +32,7 @@ class Settings:
         # --- Local retrieval (no API involved) ---
         self.EMBED_MODEL = os.getenv("EMBED_MODEL", "BAAI/bge-small-en-v1.5").strip()
         self.EMBED_BATCH = _num("EMBED_BATCH", 32)
+        self.EMBED_CACHE_DIR = os.getenv("EMBED_CACHE_DIR", "").strip()
         self.CHUNK_SIZE = _num("CHUNK_SIZE", 1000)
         self.CHUNK_OVERLAP = _num("CHUNK_OVERLAP", 150)
         self.TOP_K = _num("TOP_K", 6)

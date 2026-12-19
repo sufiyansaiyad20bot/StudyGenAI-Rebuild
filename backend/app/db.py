@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS sources(
   embed_model TEXT,
   created_at TEXT NOT NULL,
   processed_at TEXT,
+  needs_reindex INTEGER NOT NULL DEFAULT 0,
   UNIQUE(notebook_id, sha256)
 );
 CREATE TABLE IF NOT EXISTS chunks(
@@ -142,6 +143,9 @@ def init_db():
         cols = [r["name"] for r in c.execute("PRAGMA table_info(users)").fetchall()]
         if "robot_mode" not in cols:  # database created by an earlier version
             c.execute("ALTER TABLE users ADD COLUMN robot_mode TEXT NOT NULL DEFAULT 'full'")
+        src_cols = [r["name"] for r in c.execute("PRAGMA table_info(sources)").fetchall()]
+        if "needs_reindex" not in src_cols:
+            c.execute("ALTER TABLE sources ADD COLUMN needs_reindex INTEGER NOT NULL DEFAULT 0")
         # Anything left "processing" by a crash/restart can never finish: mark it failed.
         c.execute(
             "UPDATE sources SET status='failed', error=? WHERE status='processing'",

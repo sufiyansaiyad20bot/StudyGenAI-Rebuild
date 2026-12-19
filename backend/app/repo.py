@@ -50,7 +50,7 @@ def source_public(r):
         "size_bytes": r["size_bytes"], "status": r["status"], "error": r["error"],
         "page_count": r["page_count"], "chunk_count": r["chunk_count"], "char_count": r["char_count"],
         "created_at": r["created_at"], "processed_at": r["processed_at"],
-        "needs_reindex": bool(r["status"] == "ready" and r["embed_model"] and _model_mismatch(r["embed_model"])),
+        "needs_reindex": bool(r["needs_reindex"]),
     }
 
 

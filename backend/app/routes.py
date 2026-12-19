@@ -57,6 +57,15 @@ def health():
     }
 
 
+@router.post("/warmup")
+def warmup():
+    """Pre-load the local embedding model so the first document upload is instant."""
+    e = embeddings.embedder
+    if e.state == "idle":
+        e.start_background_load()
+    return {"state": e.state, "available": e.available()}
+
+
 # ---------- auth ----------
 class RegisterIn(BaseModel):
     name: str = Field(min_length=1, max_length=60)

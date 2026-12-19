@@ -34,7 +34,7 @@ class LocalEmbedder:
         try:
             from fastembed import TextEmbedding
 
-            model = TextEmbedding(model_name=settings.EMBED_MODEL, cache_dir=str(settings.models_dir))
+            model = TextEmbedding(model_name=settings.EMBED_MODEL, cache_dir=str(settings.models_dir) if not settings.EMBED_CACHE_DIR else settings.EMBED_CACHE_DIR)
             list(model.embed(["warm up"]))
             self._model = model
             self.state, self.error = "ready", ""

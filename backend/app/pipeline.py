@@ -39,11 +39,13 @@ def process_source(source_id: int):
         chunks = chunking.chunk_pages(pages)
         if not chunks:
             raise extract.ExtractionError("No usable text could be extracted from this file.")
-        # Dense vectors need the local model; if it cannot load (e.g. first run offline) the file is
-        # still indexed for keyword search and flagged so a later Retry adds the vectors.
-        dense = embeddings.embedder.wait_ready()
+        # Embed with the local model if it is already loaded (baked into the image / warmed at startup).
+        # If the model is still loading, store chunks for keyword search now and flag needs_reindex so
+        # the user can press Retry once the model is ready — upload never blocks on model download.
+        dense = embeddings.embedder.available()
         vecs = embeddings.embedder.embed_passages([c["text"] for c in chunks]) if dense else None
         tag = embeddings.embedder.tag() if dense else "bm25-only"
+        needs_reindex = not dense
         with db.conn() as c:
             if not c.execute("SELECT 1 FROM sources WHERE id=?", (source_id,)).fetchone():
                 return  # deleted while processing
@@ -58,13 +60,13 @@ def process_source(source_id: int):
             )
             c.execute(
                 "UPDATE sources SET status='ready', error=NULL, page_count=?, chunk_count=?, char_count=?, "
-                "embed_model=?, processed_at=? WHERE id=?",
+                "embed_model=?, needs_reindex=?, processed_at=? WHERE id=?",
                 (page_count or len({ch['page'] for ch in chunks if ch['page']}), len(chunks),
-                 sum(len(ch['text']) for ch in chunks), tag, db.now(), source_id),
+                 sum(len(ch['text']) for ch in chunks), tag, needs_reindex, db.now(), source_id),
             )
         vectorstore.rebuild_source(source_id)
         bm25.drop(source_id)
-        log.info("source ready id=%s chunks=%s", source_id, len(chunks))
+        log.info("source ready id=%s chunks=%s dense=%s", source_id, len(chunks), dense)
     except AppError as e:
         log.warning("source failed id=%s reason=%s", source_id, e.message)
         _fail(source_id, e.message)
