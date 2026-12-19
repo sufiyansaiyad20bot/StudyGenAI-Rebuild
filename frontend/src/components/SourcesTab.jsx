@@ -1,10 +1,10 @@
-import React, { useRef, useState } from "react";
+import React, { useRef, useState, useEffect, useCallback } from "react";
 import { api, fmtBytes } from "../api.js";
 import { Confirm, useToast } from "../ui.jsx";
 
 const STATUS = { processing: "Processing…", ready: "Ready", failed: "Failed" };
 
-function SourceRow({ s, checked, onToggle, onChanged }) {
+function SourceRow({ s, checked, onToggle, onView, onChanged }) {
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState(null);
@@ -41,6 +41,7 @@ function SourceRow({ s, checked, onToggle, onChanged }) {
         <span className={`pill ${s.status}`}>{s.status === "processing" && <span className="spinner tiny" />}{STATUS[s.status] || s.status}</span>
         <div className="source-actions">
           <button className="btn small ghost" onClick={toggleInfo} aria-expanded={open}>{open ? "Hide info" : "Info"}</button>
+          {s.status === "ready" && <button className="btn small ghost" onClick={() => onView(s)}>Read document</button>}
           {(s.status === "failed" || s.needs_reindex) && <button className="btn small" onClick={retry} disabled={busy}>Retry</button>}
           <button className="btn small ghost danger-text" onClick={() => setConfirm(true)}>Delete</button>
         </div>
@@ -70,11 +71,86 @@ function SourceRow({ s, checked, onToggle, onChanged }) {
   );
 }
 
+function DocumentViewer({ source, onClose }) {
+  const toast = useToast();
+  const [passages, setPassages] = useState([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const scrollRef = useRef(null);
+
+  const load = useCallback(async (p) => {
+    setLoading(true);
+    try {
+      const data = await api(`/sources/${source.id}/passages?page=${p}&per_page=20`);
+      setPassages(data.passages);
+      setPage(data.page);
+      setTotalPages(data.total_pages);
+      setTotal(data.total);
+      if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    } catch (e) { toast(e.message, "error"); }
+    finally { setLoading(false); }
+  }, [source.id, toast]);
+
+  useEffect(() => { load(1); }, [source.id, load]);
+
+  const prev = () => page > 1 && load(page - 1);
+  const next = () => page < totalPages && load(page + 1);
+
+  return (
+    <div className="doc-modal-back" role="dialog" aria-modal="true" aria-label={source.filename} onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="doc-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="doc-header">
+          <button className="btn small ghost doc-close" onClick={onClose} aria-label="Close document">✕</button>
+          <div className="doc-title">
+            <span className="eyebrow">Source document</span>
+            <h2 className="h3" title={source.filename}>{source.filename}</h2>
+            <p className="muted small">
+              {source.ext.toUpperCase()} · {fmtBytes(source.size_bytes)}
+              {source.page_count && ` · ${source.page_count} pages`}
+              {source.char_count && ` · ${source.char_count.toLocaleString()} characters`}
+            </p>
+          </div>
+        </div>
+
+        <div className="doc-body" ref={scrollRef}>
+          {loading && <div className="spinner-wrap"><span className="spinner" /></div>}
+          {!loading && passages.length === 0 && <div className="empty-lite"><p className="muted">No text found in this document.</p></div>}
+          {!loading && passages.length > 0 && (
+            <>
+              <p className="muted small doc-pager">Page {page} of {totalPages} · {total.toLocaleString()} total passage{total !== 1 ? "s" : ""}</p>
+              <div className="doc-passages">
+                {passages.map((p) => (
+                  <div key={p.idx} className="doc-passage">
+                    <span className="doc-page-chip">{p.page != null ? `Page ${p.page}` : `Passage ${p.idx + 1}`}</span>
+                    <div className="doc-text prewrap">{p.text}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="doc-pagination">
+                <button className="btn small ghost" onClick={prev} disabled={page <= 1}>&lsaquo; Prev</button>
+                <span className="muted small">{page} / {totalPages}</span>
+                <button className="btn small ghost" onClick={next} disabled={page >= totalPages}>Next &rsaquo;</button>
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="doc-footer">
+          <button className="btn primary" onClick={onClose}>Done reading</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function SourcesTab({ nid, sources, ready, selectedIds, setSel, reloadSources, srcData }) {
   const toast = useToast();
   const input = useRef(null);
   const [uploading, setUploading] = useState(false);
   const [drag, setDrag] = useState(false);
+  const [viewing, setViewing] = useState(null);
   const used = srcData ? srcData.used_bytes : 0;
   const limit = srcData ? srcData.limit_bytes : 1;
   const pct = Math.min(100, (used / limit) * 100);
@@ -102,6 +178,7 @@ export default function SourcesTab({ nid, sources, ready, selectedIds, setSel, r
 
   return (
     <div className="sources-tab">
+      {viewing && <DocumentViewer source={viewing} onClose={() => setViewing(null)} />}
       <div className={`dropzone ${drag ? "drag" : ""}`}
         onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
         onDragLeave={() => setDrag(false)}
@@ -131,7 +208,7 @@ export default function SourcesTab({ nid, sources, ready, selectedIds, setSel, r
           </div>
           <ul className="source-list">
             {sources.map((s) => (
-              <SourceRow key={s.id} s={s} checked={selectedIds.includes(s.id)} onToggle={() => toggle(s.id)} onChanged={reloadSources} />
+              <SourceRow key={s.id} s={s} checked={selectedIds.includes(s.id)} onToggle={() => toggle(s.id)} onView={() => setViewing(s)} onChanged={reloadSources} />
             ))}
           </ul>
         </>

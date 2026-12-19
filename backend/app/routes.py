@@ -263,6 +263,27 @@ def source_detail(sid: int, user=Depends(current_user)):
     return {"source": d}
 
 
+@router.get("/sources/{sid}/passages")
+def source_passages(sid: int, page: int = 1, per_page: int = 20, user=Depends(current_user)):
+    repo.get_source(user["id"], sid)  # 404 if not owned
+    page = max(1, page)
+    per_page = max(1, min(100, per_page))
+    offset = (page - 1) * per_page
+    rows = db.all_(
+        "SELECT idx, page, text FROM chunks WHERE source_id=? ORDER BY idx LIMIT ? OFFSET ?",
+        (sid, per_page, offset),
+    )
+    total = db.one("SELECT COUNT(*) AS n FROM chunks WHERE source_id=?", (sid,))["n"]
+    return {
+        "source_id": sid,
+        "page": page,
+        "per_page": per_page,
+        "total": total,
+        "total_pages": max(1, (total + per_page - 1) // per_page),
+        "passages": [{"idx": r["idx"], "page": r["page"], "text": r["text"]} for r in rows],
+    }
+
+
 @router.post("/sources/{sid}/retry")
 def retry_source(sid: int, background: BackgroundTasks, user=Depends(current_user)):
     row = repo.get_source(user["id"], sid)

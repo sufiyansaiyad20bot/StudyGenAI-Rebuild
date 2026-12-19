@@ -120,6 +120,23 @@ input:disabled { background: var(--bg); color: var(--soft); } textarea { resize:
 .source-info { border-top: 1px dashed var(--line); margin-top: .6rem; padding-top: .6rem; } .source-info dl { display: grid; grid-template-columns: max-content 1fr; gap: .2rem 1rem; margin: 0 0 .6rem; } .source-info dt { color: var(--soft); } .source-info dd { margin: 0; }
 .preview { background: var(--bg); border-radius: 8px; padding: .6rem; white-space: pre-wrap; font-size: .85rem; max-height: 180px; overflow: auto; margin: 0; }
 
+/* document reader modal */
+.doc-modal-back { position: fixed; inset: 0; background: rgba(26, 11, 18, .45); backdrop-filter: blur(4px); display: grid; place-items: center; z-index: 60; padding: 1.2rem; animation: fade .15s; }
+.doc-modal { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); width: min(900px, 94vw); height: min(82vh, 760px); display: flex; flex-direction: column; box-shadow: var(--shadow); animation: rise .2s; overflow: hidden; }
+.doc-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.2rem; border-bottom: 1px solid var(--line); background: var(--surface); flex-shrink: 0; }
+.doc-close { padding: .25rem .6rem; }
+.doc-title h2 { margin: 0; font-size: 1.15rem; }
+.doc-body { flex: 1; overflow-y: auto; padding: 1rem 1.2rem; background: var(--bg); }
+.doc-pager { margin: 0 0 .6rem; }
+.doc-passages { display: flex; flex-direction: column; gap: .9rem; }
+.doc-passage { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .9rem 1.1rem; box-shadow: var(--shadow-sm); page-break-inside: avoid; }
+.doc-page-chip { display: inline-block; font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: .15rem .5rem; border-radius: 6px; background: var(--blush); color: var(--wine); margin-bottom: .5rem; }
+.doc-text { font-size: .95rem; line-height: 1.7; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.doc-text p { margin: 0 0 .7rem; }
+.doc-text p:last-child { margin-bottom: 0; }
+.doc-pagination { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .7rem 1.2rem; border-top: 1px solid var(--line); background: var(--surface); flex-shrink: 0; }
+.doc-footer { padding: .7rem 1.2rem; border-top: 1px solid var(--line); background: var(--surface); flex-shrink: 0; text-align: right; }
+
 /* chat */
 .chat-layout { display: grid; grid-template-columns: 1fr; gap: 0 1rem; height: calc(100vh - 8.2rem); min-height: 440px; position: relative; } .chat-layout.with-panel { grid-template-columns: 1fr 280px; }
 .chat { display: flex; flex-direction: column; min-height: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-sm); }
